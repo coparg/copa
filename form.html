@@ -2559,6 +2559,14 @@ footer{text-align:center;margin-top:36px;color:var(--text-muted);font-size:10px;
     showSuccess();
   }
 
+  function redirectToWhatsApp(url){
+    if (!url) return;
+    try { window.location.href = url; }
+    catch(e){
+      try { window.open(url, '_blank', 'noopener'); } catch(_){}
+    }
+  }
+
   function postToGAS(payload){
     // Form-encoded con campo `payload` (patrón estándar para GAS doPost)
     var body = 'payload=' + encodeURIComponent(JSON.stringify(payload));
@@ -2572,6 +2580,13 @@ footer{text-align:center;margin-top:36px;color:var(--text-muted);font-size:10px;
     }).then(function(response){
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.text();
+    }).then(function(rawText){
+      var parsed = null;
+      try { parsed = JSON.parse(rawText); } catch(_){ parsed = null; }
+      if (parsed && parsed.ok === false){
+        throw new Error(parsed.error || 'Error en GAS');
+      }
+      return parsed;
     });
   }
 
@@ -2600,7 +2615,7 @@ footer{text-align:center;margin-top:36px;color:var(--text-muted);font-size:10px;
     }
 
     postToGAS(payload)
-      .then(function(){
+      .then(function(result){
         state.sending = false;
         if (btnSend){
           btnSend.disabled = false;
@@ -2608,6 +2623,9 @@ footer{text-align:center;margin-top:36px;color:var(--text-muted);font-size:10px;
           if (label2) label2.textContent = t('btn_send');
         }
         showSuccess();
+        var fallbackUrl = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(buildWhatsAppText(payload));
+        var waUrl = (result && result.whatsappUrl) ? result.whatsappUrl : fallbackUrl;
+        setTimeout(function(){ redirectToWhatsApp(waUrl); }, 600);
       })
       .catch(function(err){
         console.error('[checkin] Error al enviar a GAS:', err);
